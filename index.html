@@ -482,4 +482,44 @@
           `<span class="badge badge-warn">PENDING</span>`;
 
         const rangeBadge =
-          o.inRange === true ? `<
+          o.inRange === true ? `<              ? `<span class="badge badge-ai">5 KM के अंदर</span>`
+              : o.inRange === false
+              ? `<span class="badge badge-warn">5 KM से बाहर</span>`
+              : "";
+
+          return `
+            <div class="order-item">
+              <div class="item-top">
+                <strong>${o.name} (${o.phone})</strong>
+                <div>${statusBadge}${rangeBadge}</div>
+              </div>
+              <div class="sub" style="margin:6px 0;">${itemsText} — <strong>₹${o.total}</strong></div>
+              <div class="sub" style="margin:0;">पता: ${o.address} • ${o.time}</div>
+              <div class="order-actions">
+                <button class="btn-primary sm" onclick="setOrderStatus(${o.id}, 'ACCEPTED')">Accept</button>
+                <button class="btn-danger sm" onclick="setOrderStatus(${o.id}, 'REJECTED')">Reject</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.addEventListener("storage", function (e) {
+      if (e.key === MENU_KEY) {
+        if (!document.getElementById("customerScreen").classList.contains("hidden")) renderCustomerMenu();
+        if (!document.getElementById("ownerScreen").classList.contains("hidden")) renderOwnerMenu();
+      }
+      if (e.key === ORDERS_KEY && !document.getElementById("ownerScreen").classList.contains("hidden")) {
+        const orders = getOrders();
+        if (orders.length > lastOrderCount) playRing();
+        lastOrderCount = orders.length;
+        renderOrders();
+      }
+      if (e.key === RATINGS_KEY && !document.getElementById("ownerScreen").classList.contains("hidden")) {
+        renderRatings();
+      }
+    });
+  </script>
+</body>
+</html>
