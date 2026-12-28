@@ -482,44 +482,4 @@
           `<span class="badge badge-warn">PENDING</span>`;
 
         const rangeBadge =
-          o.inRange === true ? `<span class="badge badge-ai">AI: ${o.distanceKm} KM (अंदर)</span>` :
-          o.inRange === false ? `<span class="badge badge-warn">AI: ${o.distanceKm} KM (बाहर)</span>` :
-          `<span class="badge badge-ai">दूरी अज्ञात</span>`;
-
-        return `
-          <div class="order-item">
-            ${statusBadge}${rangeBadge}
-            <strong>कुल: ₹${o.total || 0}</strong><br/>
-            सामान: ${itemsText}<br/>
-            ग्राहक: ${o.name} (${o.phone})<br/>
-            पता: ${o.address}<br/>
-            समय: ${o.time}
-            <div class="order-actions">
-              <button class="btn-primary sm" onclick="setOrderStatus(${o.id}, 'ACCEPTED')">Accept</button>
-              <button class="btn-danger sm" onclick="setOrderStatus(${o.id}, 'REJECTED')">Reject</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function checkNewOrders() {
-      const ownerVisible = !document.getElementById("ownerScreen").classList.contains("hidden");
-      if (!ownerVisible) return;
-      const orders = getOrders();
-      if (orders.length > lastOrderCount) {
-        const newest = orders[0];
-        lastOrderCount = orders.length;
-        if (newest && newest.inRange !== false) {
-          playRing();
-        }
-      }
-      renderOrders();
-      renderRatings();
-    }
-
-    setInterval(checkNewOrders, 1500);
-    window.addEventListener("storage", checkNewOrders);
-  </script>
-</body>
-</html>
+          o.inRange === true ? `<
