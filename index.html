@@ -477,8 +477,8 @@
       box.innerHTML = orders.map(o => {
         const itemsText = (o.items || []).map(i => `${i.name} × ${i.qty}`).join(", ");
         const statusBadge =
-          o.status === "ACCEPTED" ? `<span class="badge">ACCEPTED</span>` :
-          o.status === "REJECTED" ? `<span class="badge badge-off">REJECTED</span>` :
+          o.status === "ACCEPTED" ? `<span class="badge">:ACCEPTED</span>` :
+          o.status === "REJECTED" ? `<span class="badge badge-off">:REJECTED</span>` :
           `<span class="badge badge-warn">PENDING</span>`;
 
         const rangeBadge =
