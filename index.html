@@ -638,9 +638,368 @@ function delOrder(id) {
       if (cn) cn.textContent = saved.name;
       if (typeof renderMenu === 'function') renderMenu();
       if (typeof updateCartBar === 'function') updateCartBar();
+  <script>
+const OWNER_PHONE = '919026639097';
+const ORDERS_KEY = 'khatri_orders_v2';
+const MENU_KEY = 'khatri_menu_v1';
+
+const defaultMenu = [
+  { id: 1, name: 'रेगुलर टिफिन थाली', desc: '4 रोटी, दाल फ्राई, मौसमी सब्ज़ी, चावल, सलाद', price: 90 },
+  { id: 2, name: 'स्पेशल घर थाली', desc: '5 घी रोटी, पनीर/स्पेशल सब्ज़ी, दाल, जीरा राइस, अचार', price: 130 },
+  { id: 3, name: 'स्टूडेंट मिनी टिफिन', desc: '4 रोटी, सब्ज़ी, अचार (हल्का और किफ़ायती)', price: 70 },
+  { id: 4, name: 'एक्स्ट्रा घी रोटी (2 पीस)', desc: 'ताज़ी गेहूँ की मुलायम रोटी', price: 20 }
+];
+
+let user = null;
+let cart = {};
+let menu = JSON.parse(localStorage.getItem(MENU_KEY) || 'null') || defaultMenu;
+let orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+let ringEnabled = true;
+let ringInterval = null;
+let audioCtx = null;
+
+function saveMenu() {
+  localStorage.setItem(MENU_KEY, JSON.stringify(menu));
+}
+
+function saveOrders() {
+  localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+}
+
+function playChime() {
+  if (!ringEnabled) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const notes = [880, 1174.66, 880];
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t = audioCtx.currentTime + idx * 0.16;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.16);
+    });
+    if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+  } catch (e) {}
+}
+
+function triggerRing(once = false) {
+  playChime();
+  if (user && user.role === 'owner') {
+    document.getElementById('newOrderAlert').classList.remove('hide');
+  }
+  if (!once && !ringInterval) {
+    let count = 0;
+    ringInterval = setInterval(() => {
+      count++;
+      playChime();
+      if (count >= 5) stopRing();
+    }, 1400);
+  }
+}
+
+function stopRing() {
+  clearInterval(ringInterval);
+  ringInterval = null;
+  document.getElementById('newOrderAlert').classList.add('hide');
+}
+
+function toggleRingEnabled() {
+  ringEnabled = !ringEnabled;
+  const btn = document.getElementById('ringToggleBtn');
+  btn.textContent = ringEnabled ? '🔔 रिंग अलर्ट: चालू' : '🔕 रिंग अलर्ट: बंद';
+  btn.classList.toggle('off', !ringEnabled);
+  if (!ringEnabled) stopRing();
+}
+
+window.addEventListener('storage', (e) => {
+  if (e.key === ORDERS_KEY) {
+    const prevCount = orders.length;
+    orders = JSON.parse(e.newValue || '[]');
+    if (user && user.role === 'owner') {
+      renderOwnerOrders();
+      if (orders.length > prevCount) triggerRing(false);
+    }
+    if (user && user.role === 'customer') {
+      renderMyOrders();
     }
   }
-})();
+  if (e.key === MENU_KEY) {
+    menu = JSON.parse(e.newValue || '[]');
+    if (user && user.role === 'customer') renderMenu();
+    if (user && user.role === 'owner') renderOwnerMenu();
+  }
+});
+
+function login(role) {
+  const name = document.getElementById('uName').value.trim();
+  const phone = document.getElementById('uPhone').value.trim();
+  const addr = document.getElementById('uAddr').value.trim();
+  if (!name) return alert('कृपया अपना नाम लिखें।');
+
+  user = { name, phone, addr, role };
+  document.getElementById('loginView').classList.add('hide');
+  document.getElementById('logoutBtn').classList.remove('hide');
+
+  if (role === 'customer') {
+    document.getElementById('custName').textContent = name;
+    document.getElementById('custView').classList.remove('hide');
+    renderMenu();
+    updateCartBar();
+  } else {
+    document.getElementById('ownView').classList.remove('hide');
+    switchOwnTab('orders');
+    renderOwnerOrders();
+    renderOwnerMenu();
+    if (orders.some(o => o.status === 'पेंडिंग')) triggerRing(true);
+  }
+}
+
+function logout() {
+  stopRing();
+  user = null;
+  cart = {};
+  document.getElementById('custView').classList.add('hide');
+  document.getElementById('ownView').classList.add('hide');
+  document.getElementById('cartBar').classList.add('hide');
+  document.getElementById('logoutBtn').classList.add('hide');
+  document.getElementById('loginView').classList.remove('hide');
+}
+
+function switchCustTab(tab) {
+  const isMenu = tab === 'menu';
+  document.getElementById('tabMenu').classList.toggle('active', isMenu);
+  document.getElementById('tabMyOrders').classList.toggle('active', !isMenu);
+  document.getElementById('custMenuTab').classList.toggle('hide', !isMenu);
+  document.getElementById('custOrdersTab').classList.toggle('hide', isMenu);
+  if (!isMenu) renderMyOrders();
+  updateCartBar();
+}
+
+function switchOwnTab(tab) {
+  const isOrders = tab === 'orders';
+  document.getElementById('tabOwnOrders').classList.toggle('active', isOrders);
+  document.getElementById('tabOwnMenu').classList.toggle('active', !isOrders);
+  document.getElementById('ownOrdersTab').classList.toggle('hide', !isOrders);
+  document.getElementById('ownMenuTab').classList.toggle('hide', isOrders);
+  if (!isOrders) renderOwnerMenu();
+}
+
+function addMenuItem() {
+  const name = document.getElementById('newFoodName').value.trim();
+  const desc = document.getElementById('newFoodDesc').value.trim() || 'घर का ताज़ा खाना';
+  const price = Number(document.getElementById('newFoodPrice').value);
+  if (!name || !price || price <= 0) return alert('कृपया खाने का नाम और सही दाम लिखें।');
+
+  menu.push({ id: Date.now(), name, desc, price });
+  saveMenu();
+  document.getElementById('newFoodName').value = '';
+  document.getElementById('newFoodDesc').value = '';
+  document.getElementById('newFoodPrice').value = '';
+  renderOwnerMenu();
+  alert('नया खाना मेन्यू में जुड़ गया!');
+}
+
+function deleteMenuItem(id) {
+  if (!confirm('क्या आप इस आइटम को मेन्यू से हटाना चाहते हैं?')) return;
+  menu = menu.filter(m => m.id !== id);
+  delete cart[id];
+  saveMenu();
+  renderOwnerMenu();
+}
+
+function renderOwnerMenu() {
+  const el = document.getElementById('ownerMenuList');
+  if (!menu.length) {
+    el.innerHTML = '<p style="color:#777;">मेन्यू खाली है। ऊपर से खाना जोड़ें।</p>';
+    return;
+  }
+  el.innerHTML = menu.map(m => `
+    <div class="menu-row">
+      <div>
+        <b>${m.name}</b> — ₹${m.price}
+        <div style="font-size:12px;color:#666;">${m.desc}</div>
+      </div>
+      <button class="sm-btn bg-red" style="flex:0 0 auto;" onclick="deleteMenuItem(${m.id})">हटाएँ</button>
+    </div>
+  `).join('');
+}
+
+function renderMenu() {
+  const el = document.getElementById('menuList');
+  if (!menu.length) {
+    el.innerHTML = '<p style="text-align:center;color:#777;">अभी मेन्यू उपलब्ध नहीं है।</p>';
+    return;
+  }
+  el.innerHTML = menu.map(item => {
+    const qty = cart[item.id] || 0;
+    return `
+      <div class="menu-item">
+        <div>
+          <div class="item-title"><span class="veg-dot"></span>${item.name}</div>
+          <div class="item-desc">${item.desc}</div>
+          <div class="item-price">₹${item.price}</div>
+        </div>
+        ${qty === 0
+          ? `<button class="add-btn" onclick="changeQty(${item.id}, 1)">ADD +</button>`
+          : `<div class="qty-box">
+               <button onclick="changeQty(${item.id}, -1)">-</button>
+               <span>${qty}</span>
+               <button onclick="changeQty(${item.id}, 1)">+</button>
+             </div>`
+        }
+      </div>`;
+  }).join('');
+}
+
+function changeQty(id, delta) {
+  cart[id] = (cart[id] || 0) + delta;
+  if (cart[id] <= 0) delete cart[id];
+  renderMenu();
+  updateCartBar();
+}
+
+function updateCartBar() {
+  const bar = document.getElementById('cartBar');
+  const onMenu = !document.getElementById('custMenuTab').classList.contains('hide');
+  let count = 0, total = 0;
+  Object.keys(cart).forEach(id => {
+    const item = menu.find(m => m.id == id);
+    if (!item) return;
+    count += cart[id];
+    total += item.price * cart[id];
+  });
+  if (count > 0 && user && user.role === 'customer' && onMenu) {
+    document.getElementById('cartCount').textContent = `${count} आइटम`;
+    document.getElementById('cartTotal').textContent = `₹${total}`;
+    bar.classList.remove('hide');
+  } else {
+    bar.classList.add('hide');
+  }
+}
+
+function placeOrder() {
+  if (!user) return alert('पहले लॉगिन करें।');
+  const items = [];
+  let total = 0;
+  Object.keys(cart).forEach(id => {
+    const m = menu.find(x => x.id == id);
+    if (!m) return;
+    const q = cart[id];
+    items.push({ name: m.name, qty: q, price: m.price * q });
+    total += m.price * q;
+  });
+  if (!items.length) return alert('कृपया पहले कोई आइटम जोड़ें।');
+
+  const newOrder = {
+    id: Date.now(),
+    time: new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' }),
+    name: user.name,
+    phone: user.phone,
+    addr: user.addr,
+    items,
+    total,
+    status: 'पेंडिंग'
+  };
+
+  orders.unshift(newOrder);
+  saveOrders();
+  cart = {};
+  renderMenu();
+  switchCustTab('orders');
+  try {
+    if (user && user.role === 'owner') triggerRing(false);
+  } catch (e) {}
+  alert('ऑर्डर सफलतापूर्वक लग गया! WhatsApp भेजें बटन से ओनर को तुरंत सूचित करें।');
+}
+
+function getStatusClass(s) {
+  if (s === 'स्वीकार') return 'accepted';
+  if (s === 'डिलीवर') return 'delivered';
+  return '';
+}
+
+function buildWhatsAppLink(order) {
+  const lines = order.items.map(i => `• ${i.name} x${i.qty} (₹${i.price})`).join('\n');
+  const text = `नया टिफिन ऑर्डर (#${order.id})\nनाम: ${order.name}\nफ़ोन: ${order.phone || '-'}\nपता: ${order.addr || '-'}\nसमय: ${order.time}\n\n${lines}\n\nकुल: ₹${order.total}`;
+  return `https://wa.me/${OWNER_PHONE}?text=${encodeURIComponent(text)}`;
+}
+
+function renderMyOrders() {
+  const el = document.getElementById('myOrdersList');
+  const mine = orders.filter(o => o.name === user.name);
+  if (!mine.length) {
+    el.innerHTML = '<p style="text-align:center;color:#777;">आपका अभी कोई ऑर्डर नहीं है।</p>';
+    return;
+  }
+  el.innerHTML = mine.map(o => `
+    <div class="order-card">
+      <div class="order-head">
+        <div><b>#${String(o.id).slice(-4)}</b> <small style="color:#666;">• ${o.time}</small></div>
+        <span class="status-pill ${getStatusClass(o.status)}">${o.status}</span>
+      </div>
+      <div class="order-items">
+        ${o.items.map(i => `${i.name} × ${i.qty} — ₹${i.price}`).join('<br>')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+        <b>कुल: ₹${o.total}</b>
+        <a class="sm-btn bg-wa" style="flex:0 0 auto;padding:7px 12px;" target="_blank" href="${buildWhatsAppLink(o)}">WhatsApp भेजें</a>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateOrderStatus(id, status) {
+  orders = orders.map(o => o.id === id ? { ...o, status } : o);
+  saveOrders();
+  renderOwnerOrders();
+  if (status !== 'पेंडिंग' && !orders.some(o => o.status === 'पेंडिंग')) {
+    stopRing();
+  }
+}
+
+function renderOwnerOrders() {
+  const listEl = document.getElementById('ownerOrdersList');
+  document.getElementById('statOrders').textContent = orders.length;
+  const rev = orders
+    .filter(o => o.status !== 'रद्द')
+    .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  document.getElementById('statRev').textContent = `₹${rev}`;
+
+  if (!orders.length) {
+    listEl.innerHTML = '<p style="text-align:center;color:#777;">अभी कोई ऑर्डर नहीं आया है।</p>';
+    return;
+  }
+
+  listEl.innerHTML = orders.map(o => `
+    <div class="order-card">
+      <div class="order-head">
+        <div><b>${o.name}</b> <small style="color:#666;">• ${o.time}</small></div>
+        <span class="status-pill ${getStatusClass(o.status)}">${o.status}</span>
+      </div>
+      <div style="font-size:12px;color:#555;">📞 ${o.phone || '-'} | 📍 ${o.addr || '-'}</div>
+      <div class="order-items">
+        ${o.items.map(i => `${i.name} × ${i.qty} — ₹${i.price}`).join('<br>')}
+      </div>
+      <b>कुल: ₹${o.total}</b>
+      <div class="order-actions">
+        <button class="sm-btn bg-blue" onclick="updateOrderStatus(${o.id}, 'स्वीकार')">स्वीकार</button>
+        <button class="sm-btn bg-green" onclick="updateOrderStatus(${o.id}, 'डिलीवर')">डिलीवर</button>
+        <button class="sm-btn bg-red" onclick="updateOrderStatus(${o.id}, 'रद्द')">रद्द</button>
+        <a class="sm-btn bg-wa" target="_blank" href="${buildWhatsAppLink(o)}">WhatsApp</a>
+      </div>
+    </div>
+  `).join('');
+}
+</script>
+
 </script>
 <!-- Firebase Compat SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
