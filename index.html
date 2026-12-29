@@ -546,5 +546,101 @@ function delOrder(id) {
   if (!orders.some(o => o.status === 'पेंडिंग')) stopRing();
 }
 </script>
+  <script>
+(function () {
+  const SESSION_KEY = 'khatri_session_v1';
+  const USERS_KEY = 'khatri_users_v1';
+  const ownView = document.getElementById('ownView');
+  if (!ownView) return;
+
+  // ओनर में "लॉगिन लिस्ट" टैब और बॉक्स जोड़ें (अगर पहले से नहीं है)
+  if (!document.getElementById('tabOwnUsers')) {
+    const tabs = ownView.querySelector('.tabs');
+    if (tabs) {
+      const btn = document.createElement('button');
+      btn.className = 'tab';
+      btn.id = 'tabOwnUsers';
+      btn.textContent = 'लॉगिन लिस्ट';
+      btn.onclick = () => showUsersTab();
+      tabs.appendChild(btn);
+    }
+    const box = document.createElement('div');
+    box.id = 'ownUsersTab';
+    box.className = 'hide';
+    box.innerHTML = '<div id="khatriUsersStats" style="margin-bottom:10px;font-weight:700;"></div><div id="khatriUsersList"></div>';
+    ownView.appendChild(box);
+  }
+
+  function getUsers() {
+    return JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+  }
+
+  function renderUsers() {
+    const list = getUsers();
+    const cust = list.filter(u => u.role === 'customer').length;
+    const own = list.filter(u => u.role === 'owner').length;
+    const st = document.getElementById('khatriUsersStats');
+    const el = document.getElementById('khatriUsersList');
+    if (st) st.textContent = `कस्टमर लॉगिन: ${cust} | ओनर लॉगिन: ${own}`;
+    if (!el) return;
+    el.innerHTML = list.length
+      ? list.map(u => `<div style="border:1px solid #e8e8e8;border-radius:10px;padding:10px;margin-bottom:8px;"><b>${u.name}</b> (${u.role === 'owner' ? 'Owner' : 'Customer'})<br><small>${u.phone || ''} ${u.time || ''}</small></div>`).join('')
+      : '<p style="color:#777;">अभी कोई लॉगिन रिकॉर्ड नहीं है।</p>';
+  }
+
+  function showUsersTab() {
+    ownView.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tabOwnUsers')?.classList.add('active');
+    ['ownOrdersTab', 'ownMenuTab'].forEach(id => document.getElementById(id)?.classList.add('hide'));
+    document.getElementById('ownUsersTab')?.classList.remove('hide');
+    renderUsers();
+  }
+
+  // login और logout को रैप करें ताकि सेशन सेव रहे
+  const oldLogin = window.login;
+  if (typeof oldLogin === 'function') {
+    window.login = function (role) {
+      oldLogin(role);
+      const name = (document.getElementById('uName')?.value || '').trim();
+      const phone = (document.getElementById('uPhone')?.value || '').trim();
+      if (!name) return;
+      const session = { name, phone, role };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      const list = getUsers();
+      list.unshift({ name, phone, role, time: new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' }) });
+      localStorage.setItem(USERS_KEY, JSON.stringify(list));
+      renderUsers();
+    };
+  }
+
+  const oldLogout = window.logout;
+  if (typeof oldLogout === 'function') {
+    window.logout = function () {
+      localStorage.removeItem(SESSION_KEY);
+      oldLogout();
+    };
+  }
+
+  // पेज खुलते ही पुराना सेशन बहाल करें
+  const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+  if (saved && saved.name) {
+    document.getElementById('loginView')?.classList.add('hide');
+    document.getElementById('logoutBtn')?.classList.remove('hide');
+    if (saved.role === 'owner') {
+      ownView.classList.remove('hide');
+      if (typeof renderOwnerOrders === 'function') renderOwnerOrders();
+      renderUsers();
+    } else {
+      const custView = document.getElementById('custView');
+      if (custView) custView.classList.remove('hide');
+      const cn = document.getElementById('custName');
+      if (cn) cn.textContent = saved.name;
+      if (typeof renderMenu === 'function') renderMenu();
+      if (typeof updateCartBar === 'function') updateCartBar();
+    }
+  }
+})();
+</script>
+
 </body>
 </html>
