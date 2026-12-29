@@ -727,6 +727,34 @@ const analytics = getAnalytics(app);
     if (typeof updateCartBar === "function") {
       updateCartBar(window.latestMenu);
     }
+    <audio id="orderRingtone" src="./your-ringtone.mp3" preload="auto"></audio>
+<button type="button" onclick="enableOrderSound()">🔔 ऑर्डर रिंगटोन चालू करें</button>
+
+<script>
+  let soundEnabled = false;
+
+  function enableOrderSound() {
+    const audio = document.getElementById("orderRingtone");
+    if (!audio) return;
+
+    audio.play().then(() => {
+      audio.pause();
+      audio.currentTime = 0;
+      soundEnabled = true;
+    }).catch(() => {});
+  }
+
+  function playOrderRingtone() {
+    const audio = document.getElementById("orderRingtone");
+    if (!audio) return;
+
+    audio.currentTime = 0;
+    audio.play().catch(() => {
+      alert("नया ऑर्डर आया है!");
+    });
+  }
+</script>
+
   });
 </script>
 
