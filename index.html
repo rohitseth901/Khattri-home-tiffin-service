@@ -1,1 +1,114 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>खत्री होम टिफिन सर्विस</title>
+<style>
+  *{box-sizing:border-box;font-family:sans-serif}
+  body{margin:0;padding:16px;background:#f4f6f8}
+  .box{max-width:480px;margin:auto;background:#fff;padding:18px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+  input,button{width:100%;padding:10px;margin:8px 0;border-radius:5px;border:1px solid #ccc}
+  button{background:#0d6efd;color:#fff;border:0;cursor:pointer}
+  .hide{display:none}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee}
+  .row button{width:auto;margin:0;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="box" id="loginBox">
+  <h2>लॉगिन</h2>
+  <input id="name" placeholder="नाम लिखें">
+  <input id="phone" placeholder="फ़ोन नंबर (वैकल्पिक)">
+  <button onclick="login('customer')">Customer Login</button>
+  <button onclick="login('owner')">Owner Login</button>
+</div>
+
+<div class="box hide" id="custBox">
+  <h3 id="custHi"></h3>
+  <div id="menu"></div>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<div class="box hide" id="ownBox">
+  <h3 id="ownHi"></h3>
+  <div id="orders"></div>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<script>
+const menu = [
+  {name:'दाल रोटी सब्ज़ी', price:90},
+  {name:'स्पेशल थाली', price:130}
+];
+let user = null;
+let orders = JSON.parse(localStorage.getItem('tiffin_orders') || '[]');
+
+function login(role){
+  const name = document.getElementById('name').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+  if(!name) return alert('नाम लिखें');
+  user = {name, phone, role};
+  loginBox.classList.add('hide');
+  if(role === 'customer'){
+    custHi.textContent = 'स्वागत है, ' + name;
+    renderMenu();
+    custBox.classList.remove('hide');
+  } else {
+    ownHi.textContent = 'ओनर पैनल - ' + name;
+    renderOrders();
+    ownBox.classList.remove('hide');
+  }
+}
+
+function renderMenu(){
+  menu.innerHTML = '';
+  const el = document.getElementById('menu');
+  el.innerHTML = menu.map(m =>
+    `<div class="row"><span>${m.name} - ₹${m.price}</span><button onclick="orderItem('${m.name}',${m.price})">ऑर्डर</button></div>`
+  ).join('');
+}
+
+function orderItem(item, price){
+  orders.push({id:Date.now(), name:user.name, phone:user.phone, item, price, status:'पेंडिंग'});
+  localStorage.setItem('tiffin_orders', JSON.stringify(orders));
+  alert('ऑर्डर सेव हो गया');
+}
+
+function renderOrders(){
+  const el = document.getElementById('orders');
+  if(!orders.length){ el.innerHTML = '<p>कोई ऑर्डर नहीं</p>'; return; }
+  el.innerHTML = orders.map(o =>
+    `<div class="row">
+      <div><b>${o.name}</b> ${o.phone?`(${o.phone})`:''}<br>${o.item} - ₹${o.price} [${o.status}]</div>
+      <div>
+        <button onclick="setStatus(${o.id},'स्वीकार')">स्वीकार</button>
+        <button onclick="setStatus(${o.id},'डिलीवर')">डिलीवर</button>
+        <button onclick="delOrder(${o.id})" style="background:#dc3545">हटाएँ</button>
+      </div>
+    </div>`
+  ).join('');
+}
+
+function setStatus(id, status){
+  orders = orders.map(o => o.id===id ? {...o, status} : o);
+  localStorage.setItem('tiffin_orders', JSON.stringify(orders));
+  renderOrders();
+}
+
+function delOrder(id){
+  orders = orders.filter(o => o.id!==id);
+  localStorage.setItem('tiffin_orders', JSON.stringify(orders));
+  renderOrders();
+}
+
+function logout(){
+  user = null;
+  custBox.classList.add('hide');
+  ownBox.classList.add('hide');
+  loginBox.classList.remove('hide');
+}
+</script>
+</body>
+</html>
 
