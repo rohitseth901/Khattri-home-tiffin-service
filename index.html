@@ -752,6 +752,13 @@ const analytics = getAnalytics(app);
     audio.currentTime = 0;
     audio.play().catch(() => {
       alert("नया ऑर्डर आया है!");
+      function saveMenuItem(item) {
+  let items = JSON.parse(localStorage.getItem('menuItems')) || [];
+  items.push(item);
+  localStorage.setItem('menuItems', JSON.stringify(items));
+  renderAllItems();
+}
+
     });
   }
 </script>
