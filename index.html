@@ -468,6 +468,7 @@ function placeOrder() {
   };
 
   orders.unshift(newOrder);
+  playOrderRingtone();
   localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
   cart = {};
   renderMenu();
