@@ -761,10 +761,42 @@ const analytics = getAnalytics(app);
 
     });
   }
+  // लोकल स्टोरेज से आइटम दिखाएँ
+function renderSavedItems() {
+  const container = document.getElementById('savedItemsList');
+  if (!container) return;
+
+  const items = JSON.parse(localStorage.getItem('savedItems')) || [];
+
+  if (items.length === 0) {
+    container.innerHTML = '<p>कोई आइटम नहीं है</p>';
+    return;
+  }
+
+  container.innerHTML = items.map(item => `
+    <div style="border: 1px solid #ccc; padding: 10px; margin-bottom: 10px;">
+      <b>${item.name}</b> - <span>${item.price}</span>
+      <p style="margin: 5px 0 0;">${item.desc}</p>
+    </div>
+  `).join('');
+}
+
+// नया आइटम सेव करें और तुरंत दिखाएँ
+function saveMenuItem(name, price, desc) {
+  const items = JSON.parse(localStorage.getItem('savedItems')) || [];
+  items.push({ name, price, desc });
+  localStorage.setItem('savedItems', JSON.stringify(items));
+  renderSavedItems();
+}
+
+// पेज लोड होते ही सेव हुए आइटम दिखाएँ
+document.addEventListener('DOMContentLoaded', renderSavedItems);
+
 </script>
 
   });
 </script>
-
+<div id="savedItemsList"></div>
+  
 </body>
 </html>
